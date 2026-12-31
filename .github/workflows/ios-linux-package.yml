@@ -1,0 +1,115 @@
+# Copyright © The Daybrite Project
+# SPDX-License-Identifier: MPL-2.0
+#
+# The container package behind the setup-ios-linux action: everything large that an Ubuntu runner
+# needs to build and test ios-uikit apps. Each part has a tag named after the versions it was made
+# from (setup-ios-linux/provision.sh), and a run makes only the parts whose tag is missing.
+#
+# A change to those versions publishes its parts from its own branch, before callers on `v1` look
+# for them. Only a new Xcode needs a Mac: its parts stay in the package, so a new x86Sim or iOS
+# runtime is made on Linux alone.
+name: ios-linux-package
+
+on:
+  push:
+    branches: ["**"]
+    paths: [".github/actions/setup-ios-linux/**", ".github/workflows/ios-linux-package.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A second run waits, and then finds what the first one published.
+concurrency:
+  group: ios-linux-package
+
+env:
+  REGISTRY_TOKEN: ${{ github.token }}
+  PROVISION: .github/actions/setup-ios-linux/provision.sh
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    outputs:
+      xcode: ${{ steps.missing.outputs.xcode }}
+      dev: ${{ steps.missing.outputs.dev == 'true' || steps.missing.outputs.helpers == 'true' }}
+      runtime: ${{ steps.missing.outputs.runtime }}
+      devices: ${{ steps.missing.outputs.devices }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: missing
+        run: $PROVISION missing | tee -a "$GITHUB_OUTPUT"
+
+  xcode:
+    name: Xcode's SDK parts (macOS)
+    needs: plan
+    if: needs.plan.outputs.xcode == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: $PROVISION xcode
+      - run: $PROVISION push xcode
+
+  sdk:
+    name: Swift and the iOS SDK
+    needs: [plan, xcode]
+    if: ${{ !failure() && !cancelled() && needs.plan.outputs.dev == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      # GitHub cancels a job that no machine takes, and a cancelled job does not stop this one.
+      - if: needs.xcode.result == 'cancelled'
+        run: |
+          echo "::error::No macOS runner took the job that copies the SDK out of Xcode. Rerun the failed jobs."
+          exit 1
+      - uses: actions/checkout@v7
+      - run: >-
+          $PROVISION host
+          libimobiledevice-dev libssl-dev liblzma-dev pkg-config python3-venv zip
+      - run: $PROVISION pull xcode
+      - run: $PROVISION dev
+      - run: $PROVISION push helpers dev
+
+  runtime:
+    name: iOS runtime and devices
+    needs: plan
+    if: needs.plan.outputs.runtime == 'true' || needs.plan.outputs.devices == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: $PROVISION host
+      - if: needs.plan.outputs.runtime != 'true'
+        run: $PROVISION pull runtime
+      # Published before a device boots: a boot writes into the runtime's folder.
+      - if: needs.plan.outputs.runtime == 'true'
+        run: |
+          $PROVISION runtime
+          $PROVISION push runtime
+      - if: needs.plan.outputs.devices == 'true'
+        run: |
+          $PROVISION devices
+          $PROVISION push devices
+
+  # What a caller's job does, without signing in: the package has to be public.
+  verify:
+    name: a job's own setup
+    needs: [sdk, runtime]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      REGISTRY_TOKEN: ""
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-ios-linux
+      - run: x86sim check || true
+      - run: x86sim device list
