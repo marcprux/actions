@@ -32,17 +32,19 @@ class CaptureSessionTests(unittest.TestCase):
                            'shift 3\nexport WRAPPED=yes\nexec "$@"\n')
             cli.chmod(0o755)
             (root / 'run-dayscripts.sh').write_text('echo "ran=${WRAPPED:-no}"; exit 17\n')
-            for target, slug, opt, help_exit, expected in [
-                ('ios-uikit', 'ipad', 'ipad', '0', 'yes'),
-                ('ios-uikit', 'iphone', 'ipad', '0', 'no'),
-                ('ios-uikit', '', 'all', '0', 'yes'),
-                ('ios-uikit', 'ipad', '', '0', 'no'),
-                ('ios-uikit', 'ipad', 'ipad', '1', 'no'),
-                ('macos-appkit', 'ipad', 'all', '0', 'no'),
+            for host, target, slug, opt, help_exit, expected in [
+                ('macOS', 'ios-uikit', 'ipad', 'ipad', '0', 'yes'),
+                ('macOS', 'ios-uikit', 'iphone', 'ipad', '0', 'no'),
+                ('macOS', 'ios-uikit', '', 'all', '0', 'yes'),
+                ('macOS', 'ios-uikit', 'ipad', '', '0', 'no'),
+                ('macOS', 'ios-uikit', 'ipad', 'ipad', '1', 'no'),
+                ('macOS', 'macos-appkit', 'ipad', 'all', '0', 'no'),
+                # An `ios-linux` job has no XCTest to capture with.
+                ('Linux', 'ios-uikit', 'ipad', 'ipad', '0', 'no'),
             ]:
-                with self.subTest(target=target, slug=slug, opt=opt, help_exit=help_exit):
+                with self.subTest(host=host, target=target, slug=slug, opt=opt, help_exit=help_exit):
                     env = dict(os.environ, DAY_BIN=str(cli), SCRIPT_TARGET=target, DEVICE_SLUG=slug,
-                               XCTEST_CAPTURE=opt, HELP_EXIT=help_exit, RUNNER_TEMP=directory)
+                               XCTEST_CAPTURE=opt, HELP_EXIT=help_exit, RUNNER_TEMP=directory, RUNNER_OS=host)
                     result = subprocess.run(['bash', '-c', step], env=env, text=True, capture_output=True)
                     self.assertEqual(result.returncode, 17, result.stderr)
                     self.assertEqual(result.stdout.splitlines()[-1], f'ran={expected}')

@@ -422,6 +422,22 @@ on:
         type: string
         required: false
         default: ""
+      ios-linux:
+        description: >-
+          Also run `ios-uikit` on a Linux runner, through x86Sim (experimental). "also" adds a
+          Linux job for each iOS device beside the macOS one; its result is reported and does not
+          hold the run back. "only" runs the Linux jobs in place of the macOS ones, and they
+          decide the run. A run for a tag always has the macOS jobs, because a release ships what
+          a Mac built. Empty (the default) leaves Linux out.
+
+          A Linux job builds the app and runs the same dayscripts on the same devices. It packs
+          nothing, and its captures are uploaded as `linux-screenshots-ios-uikit[-<slug>]`, so no
+          release, store upload or website takes them. It needs a day CLI with Linux support for
+          `ios-uikit`. `optional=true` device rows stay on macOS, where the older simulators are,
+          and so do this target's `target-packages` and `target-setup`, which are written for one.
+        type: string
+        required: false
+        default: ""
       ios-xctest-capture:
         description: >-
           Opt in to a persistent full-display XCTest capture session for the named iOS
@@ -1106,6 +1122,7 @@ jobs:
           ANDROID_ABIS_IN: ${{ inputs.android-abis }}
           IOS_PROFILES_IN: ${{ inputs.ios-profiles }}
           IOS_DEVICES_IN: ${{ inputs.ios-devices }}
+          IOS_LINUX_IN: ${{ inputs.ios-linux }}
           ANDROID_PROFILES_IN: ${{ inputs.android-profiles }}
           ANDROID_DEVICES_IN: ${{ inputs.android-devices }}
           HARMONY_DEVICES_IN: ${{ inputs.harmony-devices }}
@@ -1233,7 +1250,6 @@ jobs:
           # Only shipped targets have package artifacts. Portable GTK/Qt hosts still remain
           # in the build matrix below, with full compilation and walkthrough coverage.
           pack_matrix=$(jq -c '.include |= map(select(.tier == "primary"))' <<< "$matrix")
-          echo "pack_matrix=$pack_matrix" | tee -a "$GITHUB_OUTPUT"
 
           # Device profiles (inputs.ios-profiles / android-profiles) fan a mobile target out into
           # one row — one parallel job — per profile. jq builds them rather than bash: a device
@@ -1448,6 +1464,29 @@ jobs:
                     grants: (per_target($grants; $r.target) | join(" ")),
                   }
               ] }')
+          # iOS on Linux (inputs.ios-linux): the iOS device rows again, on a runner that
+          # setup-day-deps gives x86Sim. They are never `primary`, and their captures have a
+          # name of their own, so nothing that ships takes from them.
+          IOS_LINUX="${IOS_LINUX_IN:-}"
+          case "$IOS_LINUX" in
+            "" | also) ;;
+            only) [ "${GITHUB_REF_TYPE:-}" != tag ] || IOS_LINUX=also ;;
+            *) echo "::error::ios-linux: also, only or empty — got '$IOS_LINUX'"; exit 1 ;;
+          esac
+          if [ -n "$IOS_LINUX" ]; then
+            matrix=$(jq -c --arg mode "$IOS_LINUX" '
+              .include |= map(if .target != "ios-uikit" then . else
+                (if $mode == "also" then . else empty end),
+                (select(.optional | not)
+                 | . + {os: "ubuntu-26.04", linux: true, primary: false, optional: ($mode == "also"),
+                        rust_targets: "aarch64-apple-ios-sim", packages: "", setup: "",
+                        label: "\(.label) · Linux", shots_artifact: "linux-\(.shots_artifact)"})
+              end)' <<< "$matrix")
+          fi
+          if [ "$IOS_LINUX" = only ]; then
+            pack_matrix=$(jq -c '.include |= map(select(.target != "ios-uikit"))' <<< "$pack_matrix")
+          fi
+          echo "pack_matrix=$pack_matrix" | tee -a "$GITHUB_OUTPUT"
           # Build flavors (inputs.flavors): one more leg per row per flavor, the base app always
           # among them. A flavor is a Day-<name>.toml layered over Day.toml, and the leg carries
           # it in DAY_FLAVOR rather than in a flag, so every day command the leg runs — build,
@@ -2275,7 +2314,7 @@ jobs:
           set -euo pipefail
           # `day launch` drives every booted simulator, so this job owns exactly one. Each profile
           # is its own job, so there is no sibling run whose captures could be mixed in.
-          xcrun simctl shutdown all || true
+          [ "$RUNNER_OS" = Linux ] || xcrun simctl shutdown all || true
           # After the build, not overlapped with it: a hosted macOS runner has three cores, and a
           # cold boot is CPU- and I/O-bound for its whole length, not a wait. Started in the
           # background under the lint, doctor and build (tried 2026-09-24), it starved all
@@ -2289,7 +2328,8 @@ jobs:
           # need the window; `devicectl` turns the device itself.
           args=(devices boot --target ios-uikit --device "$PROFILE" --wait --headless)
           [ -n "${DEVICE_OS:-}" ] && args+=(--os "$DEVICE_OS")
-          if [[ "${DEVICE_ORIENTATION:-}" != landscape ]]; then
+          # Only CoreDevice needs its rotation bounded and tried again, below.
+          if [[ "${DEVICE_ORIENTATION:-}" != landscape || "$RUNNER_OS" == Linux ]]; then
             [ -n "${DEVICE_ORIENTATION:-}" ] && args+=(--orientation "$DEVICE_ORIENTATION")
             exec "$DAY_BIN" "${args[@]}"
           fi
@@ -2363,7 +2403,7 @@ jobs:
           DEVICE_SLUG: ${{ matrix.device_slug }}
           XCTEST_CAPTURE: ${{ inputs.ios-xctest-capture }}
         run: |
-          if [[ "$SCRIPT_TARGET" == ios-uikit && -n "$XCTEST_CAPTURE" &&
+          if [[ "$SCRIPT_TARGET" == ios-uikit && "$RUNNER_OS" == macOS && -n "$XCTEST_CAPTURE" &&
                 ( "$XCTEST_CAPTURE" == all || "$XCTEST_CAPTURE" == "$DEVICE_SLUG" ) ]]; then
             if "$DAY_BIN" screenshot ios-session --help >/dev/null 2>&1; then
               exec "$DAY_BIN" screenshot ios-session -- bash "$RUNNER_TEMP/run-dayscripts.sh"
@@ -2749,6 +2789,11 @@ jobs:
         if: ${{ !cancelled() && steps.upload-screenshots.outcome == 'failure' }}
         uses: actions/upload-artifact@v7
         with: *screenshot-upload
+      - name: Upload x86Sim's logs (ios-uikit on Linux)
+        if: failure() && matrix.linux
+        uses: daybrite/actions/.github/actions/ios-linux-logs@v1
+        with:
+          name: ${{ inputs.artifact-prefix }}x86sim-logs-${{ matrix.shots_artifact }}-${{ github.run_attempt }}
       # A dead emulator cannot supply an app crash log. Preserve host pressure and kernel
       # evidence too, and bound every guest probe so diagnostics cannot hang the failed job.
       - name: Collect Android failure diagnostics

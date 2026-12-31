@@ -22,6 +22,10 @@ inputs:
     description: '`<targets>: <packages>` lines, the same shape dayapp.yml''s input takes.'
     required: false
     default: ""
+  ios-linux:
+    description: '"only" cross-checks iOS on Linux; "also" and empty leave it on macOS.'
+    required: false
+    default: ""
   publish-paths:
     description: '"auto", or the workspaces to publish, space-separated and in order.'
     required: false
@@ -54,4 +58,5 @@ runs:
         EXTRA_TARGETS: ${{ inputs.extra-targets }}
         TARGET_PACKAGES: ${{ inputs.target-packages }}
         PUBLISH_PATHS: ${{ inputs.publish-paths }}
+        IOS_LINUX: ${{ inputs.ios-linux }}
       run: python3 "$PLAN_SCRIPT"

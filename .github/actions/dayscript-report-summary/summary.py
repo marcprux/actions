@@ -33,8 +33,14 @@ def mb(value):
     return f'{value/1_000_000:.2f}' if number(value) else '—'
 
 
+def on_linux(context):
+    """Whether an iOS row ran through x86Sim (dayapp.yml `ios-linux`), beside its macOS twin."""
+    profile = (context.get('hardware') or {}).get('ci_profile') or context
+    return context.get('target') == 'ios-uikit' and str(profile.get('os') or '').startswith('ubuntu')
+
+
 def identity(context):
-    return tuple(str(context.get(k) or '') for k in ('target', 'device_slug', 'flavor'))
+    return (*(str(context.get(k) or '') for k in ('target', 'device_slug', 'flavor')), on_linux(context))
 
 
 def validate(report):
@@ -141,6 +147,8 @@ def render(root, expected=None, build_result='unknown', download_result='success
             target = str(report.get('target') or 'unknown')
             if report.get('device_slug'):
                 target += ' / ' + str(report['device_slug'])
+            if on_linux(report):
+                target += ' (Linux)'
             variant = ' / '.join(str(report.get(k) or 'default') for k in ('variant', 'locale', 'flavor'))
             elapsed = report.get('duration_ms')
             duration = f'{elapsed/1000:.2f}s' if number(elapsed) else '—'

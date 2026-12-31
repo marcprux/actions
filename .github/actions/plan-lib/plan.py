@@ -23,6 +23,7 @@ Inputs come from the environment, as daylib.yml passes them:
     EXTRA_TARGETS    "true" keeps the extra tier (macos-gtk, macos-qt) that "all" leaves out.
     TARGET_PACKAGES  `<targets>: <packages>` lines, the same input dayapp.yml takes.
     PUBLISH_PATHS    "auto", or the workspaces to publish, space-separated.
+    IOS_LINUX        "only" cross-checks iOS on Linux, where setup-day-deps installs its SDK.
 
 It writes `host`, `cross`, `demo`, `targets` and `publish-paths` to $GITHUB_OUTPUT when that is
 set, and prints the plan either way.
@@ -147,12 +148,16 @@ def host_rows(features, packages_by_target):
     return rows
 
 
-def cross_rows(targets, features, packages_by_target):
+def cross_rows(targets, features, packages_by_target, ios_linux=""):
     rows = []
     for target in CROSS_TARGETS:
         if target not in targets:
             continue
         runner, triple, toolkit, rustflags = CROSS_TARGETS[target]
+        packages = packages_by_target.get(target, "")
+        if target == "ios-uikit" and ios_linux == "only":
+            # The caller named Homebrew packages, for a Mac.
+            runner, packages = "ubuntu-26.04", ""
         rows.append({
             "name": target,
             "os": runner,
@@ -160,7 +165,7 @@ def cross_rows(targets, features, packages_by_target):
             "day-target": target,
             "features": toolkit if toolkit in features else "",
             "rustflags": rustflags,
-            "packages": packages_by_target.get(target, ""),
+            "packages": packages,
         })
     return rows
 
@@ -209,7 +214,7 @@ def plan(root, env):
     by_target = per_target(env.get("TARGET_PACKAGES", ""))
     return {
         "host": host_rows(features, by_target),
-        "cross": cross_rows(targets, features, by_target),
+        "cross": cross_rows(targets, features, by_target, env.get("IOS_LINUX", "").strip()),
         "demo": demo is not None,
         "publish-paths": publish_paths(root, env.get("PUBLISH_PATHS", "auto").strip(),
                                        packages, members, project_path),

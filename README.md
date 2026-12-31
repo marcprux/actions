@@ -168,6 +168,42 @@ Android names must exist in the runner's `avdmanager list device` catalog. Harmo
 `phone`, `tablet`, or a pixel size such as `1280x800`; its tablet profile tests a wide layout
 while the emulator still identifies as a phone.
 
+### iOS on Linux (experimental)
+
+`ios-linux` runs the iOS jobs on an Ubuntu runner, where [x86Sim](https://github.com/x86sim/x86sim)
+runs Apple's iOS simulator. Use it when macOS runners are scarce or slow to start:
+
+```yaml
+with:
+  targets: ios-uikit
+  ios-linux: also
+```
+
+| Value | What runs |
+|---|---|
+| `also` | A Linux job for each iOS device, beside the macOS job. A failure is reported and does not fail the run. |
+| `only` | The Linux jobs instead of the macOS ones. A failure fails the run. A version tag still builds on macOS. |
+
+Each Linux job builds the app and runs the same dayscripts on the same devices. The Day CLI it
+installs must support `ios-uikit` on Linux.
+
+Linux jobs differ from macOS jobs in these ways:
+
+- They build no packages. Signing, releases, and store uploads use what a macOS job built.
+- Screenshots are uploaded as `linux-screenshots-ios-uikit`, so a store listing or project website
+  never uses them. iPhone screenshots are 2x instead of 3x.
+- One version of iOS is installed. Device lines with `optional=true` run only on macOS.
+- `target-packages` and `target-setup` entries for `ios-uikit` apply only to macOS.
+- iOS's own text is available in English, French, Arabic, and Simplified Chinese. An app's own
+  translations all work.
+- `ios-xctest-capture` applies only to macOS.
+
+The toolchain, the iOS SDK, and the booted simulators come from a container package that
+[ios-linux-package.yml](.github/workflows/ios-linux-package.yml) publishes, so they use none of your
+repository's Actions cache. To use another version of Xcode, iOS, or x86Sim, change it in
+[provision.sh](.github/actions/setup-ios-linux/provision.sh) on a branch, and merge the branch after
+its `ios-linux-package` run has published the new parts.
+
 ### Qt style on Linux
 
 `linux-qt` scripts run in Breeze, the widget style of KDE Plasma, so screenshots show the app
@@ -703,7 +739,8 @@ The other inputs cover what a manifest doesn't say:
 | `targets` | The targets to build and cross-check, instead of all of the demo's. |
 | `extra-targets` | Also build and walk through the demo's `macos-gtk` and `macos-qt` targets, which `targets: all` leaves out. |
 | `publish`, `publish-paths` | Turn publishing off, or name the workspaces to publish. By default these are `.`, then any directory beside it whose package depends on it by path, such as `gallery`. |
-| `scripts`, `target-scripts`, `target-setup`, `script-setup`, `launch-env`, `grant-permissions`, `themes`, `ios-devices`, `android-devices`, `deploy-web`, `preflight-checks` | Passed to dayapp for the demo. The device defaults are one iPhone and one Android phone. |
+| `scripts`, `target-scripts`, `target-setup`, `script-setup`, `launch-env`, `grant-permissions`, `themes`, `ios-devices`, `android-devices`, `deploy-web`, `preflight-checks`, `day-version`, `day-git` | Passed to dayapp for the demo. The device defaults are one iPhone and one Android phone. |
+| `ios-linux` | Run the demo's iOS jobs [on Linux](#ios-on-linux-experimental). `only` also moves the iOS cross-check there. |
 
 A repository with checks of its own adds jobs beside `ci`. When those jobs must also gate the
 release, set `publish: false` and add a publish job with the longer `needs:`. See
@@ -751,6 +788,8 @@ outputs.
 |---|---|
 | [check-crate-names](.github/actions/check-crate-names/action.yml) | Enforce reserved project names and reject retired Day crate names and imports. |
 | [setup-day-deps](.github/actions/setup-day-deps/action.yml) | Install a target's libraries, SDKs, and optional packaging tools. |
+| [setup-ios-linux](.github/actions/setup-ios-linux/action.yml) | Set up an Ubuntu runner to build and run `ios-uikit` apps. `setup-day-deps` calls it for that target. |
+| [ios-linux-logs](.github/actions/ios-linux-logs/action.yml) | Upload x86Sim's logs from a job that failed. |
 | [setup-day-cli](.github/actions/setup-day-cli/action.yml) | Install a released CLI, build one from Git, or download a run artifact; export `DAY_BIN`. |
 | [day-deps](.github/actions/day-deps/action.yml) | Select release, published, main, or locked Day dependencies before Cargo commands. |
 | [native-deps](.github/actions/native-deps/action.yml) | Open pull requests for newer Swift packages and Maven artifacts that Day manifests declare. |
@@ -783,7 +822,7 @@ jobs:
 | Target | Runner | Packages / test environment |
 |---|---|---|
 | `macos-appkit` | `xcode-27` | `.dmg`; native desktop |
-| `ios-uikit` | `xcode-27` | `.ipa`; iOS Simulator |
+| `ios-uikit` | `xcode-27`, or `ubuntu-26.04` with `ios-linux` | `.ipa` from macOS; iOS Simulator |
 | `linux-gtk`, `linux-qt` | `ubuntu-latest` | `.flatpak` and `.appimage`; virtual display |
 | `windows-winui` | `windows-latest` | `.msix` and NSIS installer; native desktop |
 | `android-material` | `ubuntu-latest` | `.apk` and `.aab`; Android emulator |
