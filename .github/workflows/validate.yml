@@ -108,6 +108,9 @@ jobs:
     uses: ./.github/workflows/dayapp.yml
     with:
       targets: windows-winui, macos-appkit, linux-gtk, linux-qt, ios-uikit, android-material, harmony-arkui, web-dom
+      # The generated app on Linux too, with the day that supports it.
+      ios-linux: also
+      day-git: https://github.com/marcprux/day.git
       # Exercise the device-profile fan-out: android-material becomes two parallel jobs, the second
       # packing nothing and uploading `screenshots-android-material-tablet`. Android carries it rather
       # than iOS because the fan-out logic is shared and ubuntu minutes are the cheap ones — the
