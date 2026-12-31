@@ -118,7 +118,7 @@ For a custom workflow that boots its own fresh OpenHarmony emulator after instal
 the Harmony SDK, the action is also directly reusable:
 
 ```yaml
-- uses: daybrite/actions/.github/actions/setup-harmony-webview@main
+- uses: marcprux/actions/.github/actions/setup-harmony-webview@main
 ```
 
 `day-piece-webview` uses one `dayscript/webview.yaml` on all primary targets,

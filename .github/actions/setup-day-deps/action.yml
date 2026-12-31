@@ -116,7 +116,7 @@ runs:
     # without it compiles only, with cargo itself.
     - name: x86Sim, Swift and the iOS SDK
       if: runner.os == 'Linux' && steps.canonical-target.outputs.target == 'ios-uikit'
-      uses: daybrite/actions/.github/actions/setup-ios-linux@v1
+      uses: marcprux/actions/.github/actions/setup-ios-linux@v1
       with:
         simulator: ${{ inputs.extras }}
         cargo-env: ${{ inputs.extras != 'true' }}

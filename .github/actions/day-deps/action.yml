@@ -199,7 +199,7 @@ runs:
     # with the selected Git revision. Cache this CLI by revision through setup-day-cli.
     - name: Set up the selected Day CLI for dependency resolution
       if: steps.pick.outputs.mode == 'main'
-      uses: daybrite/actions/.github/actions/setup-day-cli@v1
+      uses: marcprux/actions/.github/actions/setup-day-cli@v1
       with:
         version: ${{ steps.pick.outputs.rev }}
         git: ${{ inputs.day-git }}

@@ -13,7 +13,7 @@
 #     contents: read
 #   jobs:
 #     native-deps:
-#       uses: daybrite/actions/.github/workflows/daydeps.yml@v1
+#       uses: marcprux/actions/.github/workflows/daydeps.yml@v1
 #       secrets: inherit
 #
 # Dependabot cannot see these dependencies: they live in `[package.metadata.day.*]`
@@ -111,7 +111,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Update ${{ matrix.ecosystem }} dependencies
-        uses: daybrite/actions/.github/actions/native-deps@v1
+        uses: marcprux/actions/.github/actions/native-deps@v1
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         with:

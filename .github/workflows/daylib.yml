@@ -5,7 +5,7 @@
 #
 #   jobs:
 #     ci:
-#       uses: daybrite/actions/.github/workflows/daylib.yml@v1
+#       uses: marcprux/actions/.github/workflows/daylib.yml@v1
 #       permissions: { contents: write, pages: write, id-token: write }
 #       secrets: inherit
 #       with:
@@ -197,16 +197,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check Day project and crate names
-        uses: daybrite/actions/.github/actions/check-crate-names@v1
+        uses: marcprux/actions/.github/actions/check-crate-names@v1
       - uses: dtolnay/rust-toolchain@stable
       # One resolution for the run, so a day push landing mid-run does not split the legs: every
       # later job is handed this run's mode, or under "main" the exact day commit.
       - id: day
-        uses: daybrite/actions/.github/actions/day-deps@v1
+        uses: marcprux/actions/.github/actions/day-deps@v1
         with:
           day-deps: ${{ inputs.day-main && 'main' || inputs.day-deps }}
       - id: plan
-        uses: daybrite/actions/.github/actions/plan-lib@v1
+        uses: marcprux/actions/.github/actions/plan-lib@v1
         with:
           project-path: ${{ inputs.project-path }}
           targets: ${{ inputs.targets }}
@@ -228,11 +228,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - uses: daybrite/actions/.github/actions/day-deps@v1
+      - uses: marcprux/actions/.github/actions/day-deps@v1
         with:
           day-deps: ${{ needs.plan.outputs.day-deps }}
       - if: matrix.day-target != ''
-        uses: daybrite/actions/.github/actions/setup-day-deps@v1
+        uses: marcprux/actions/.github/actions/setup-day-deps@v1
         with:
           target: ${{ matrix.day-target }}
           pack: "false"
@@ -283,12 +283,12 @@ jobs:
         with:
           targets: ${{ matrix.triple }}
           components: clippy
-      - uses: daybrite/actions/.github/actions/day-deps@v1
+      - uses: marcprux/actions/.github/actions/day-deps@v1
         with:
           day-deps: ${{ needs.plan.outputs.day-deps }}
       # The target's SDK and std (the Android NDK, the OpenHarmony SDK), for crates whose build
       # scripts compile C or reach the platform's headers.
-      - uses: daybrite/actions/.github/actions/setup-day-deps@v1
+      - uses: marcprux/actions/.github/actions/setup-day-deps@v1
         with:
           target: ${{ matrix.day-target }}
           pack: "false"
@@ -318,7 +318,7 @@ jobs:
   demo:
     needs: plan
     if: needs.plan.outputs.demo == 'true'
-    uses: daybrite/actions/.github/workflows/dayapp.yml@v1
+    uses: marcprux/actions/.github/workflows/dayapp.yml@v1
     permissions:
       contents: write # release assets on a version tag
       pages: write # the project website and web deploy
@@ -363,6 +363,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - uses: daybrite/actions/.github/actions/publish-crates@v1
+      - uses: marcprux/actions/.github/actions/publish-crates@v1
         with:
           path: ${{ needs.plan.outputs.publish-paths }}
