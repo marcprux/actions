@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/dayapp.yml"
 JOBS = yaml.safe_load(WORKFLOW.read_text())["jobs"]
 ACTION = yaml.safe_load((ROOT / ".github/actions/sign-package/action.yml").read_text())
-SIGN_PACKAGE = "daybrite/actions/.github/actions/sign-package@v1"
+SIGN_PACKAGE = "marcprux/actions/.github/actions/sign-package@v1"
 STORE_TARGETS = ("ios-uikit", "android-material", "harmony-arkui")
 
 
@@ -229,7 +229,7 @@ class ShapeTests(unittest.TestCase):
         self.assertIn("needs.build.result == 'success'", condition("appstore-macos"))
         self.assertNotIn("sign-macos", JOBS["appstore-macos"]["needs"])
         sign = steps("appstore-macos")["Sign the Mac App Store package"]
-        self.assertEqual(sign["uses"], "daybrite/actions/.github/actions/sign-package@v1")
+        self.assertEqual(sign["uses"], "marcprux/actions/.github/actions/sign-package@v1")
         self.assertEqual(sign["with"]["target"], "macos-appkit")
         self.assertIn("secrets.DAY_MAS_CERT_P12", sign["with"]["apple-cert-p12"])
         self.assertIn("secrets.DAY_MAS_PROFILE_B64", sign["with"]["apple-profile-b64"])

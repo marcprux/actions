@@ -28,7 +28,7 @@ class AndroidSignatureTests(unittest.TestCase):
             self.assertEqual(result.returncode == 0, success)
         steps = JOBS["sign"]["steps"]
         verify = next(s for s in steps if s.get("name") == "Verify Android release signatures")
-        self.assertEqual(verify["uses"], "daybrite/actions/.github/actions/verify-android@v1")
+        self.assertEqual(verify["uses"], "marcprux/actions/.github/actions/verify-android@v1")
         self.assertIn("matrix.target == 'android-material'", verify["if"])
         self.assertIn("inputs.android-certificate-sha256 != ''", verify["if"])
         self.assertEqual(verify["with"]["certificate-sha256"], "${{ inputs.android-certificate-sha256 }}")

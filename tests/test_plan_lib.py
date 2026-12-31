@@ -149,7 +149,7 @@ class WorkflowTests(unittest.TestCase):
     def test_every_job_builds_against_the_day_plan_resolved(self):
         for name in ('host', 'cross-check'):
             steps = DAYLIB['jobs'][name]['steps']
-            deps = [s for s in steps if s.get('uses', '').startswith('daybrite/actions/.github/actions/day-deps')]
+            deps = [s for s in steps if s.get('uses', '').startswith('marcprux/actions/.github/actions/day-deps')]
             self.assertEqual(deps[0]['with']['day-deps'], '${{ needs.plan.outputs.day-deps }}', name)
         self.assertEqual(DAYLIB['jobs']['demo']['with']['day-deps'], '${{ needs.plan.outputs.day-deps }}')
 
