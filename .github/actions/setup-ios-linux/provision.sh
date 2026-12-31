@@ -253,7 +253,7 @@ xcode() {
   mkdir -p "$out"
   COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --exclude prebuilt-modules \
     -C "$(dirname "$app")" -cf - "${parts[@]/#/$name/Contents/}" | tar -C "$out" -xf -
-  mv "$out/$name" "$out/Xcode.app"
+  [ "$name" = Xcode.app ] || mv "$out/$name" "$out/Xcode.app"
   du -sh "$out"
 }
 
