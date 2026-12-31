@@ -739,7 +739,8 @@ The other inputs cover what a manifest doesn't say:
 | `targets` | The targets to build and cross-check, instead of all of the demo's. |
 | `extra-targets` | Also build and walk through the demo's `macos-gtk` and `macos-qt` targets, which `targets: all` leaves out. |
 | `publish`, `publish-paths` | Turn publishing off, or name the workspaces to publish. By default these are `.`, then any directory beside it whose package depends on it by path, such as `gallery`. |
-| `scripts`, `target-scripts`, `target-setup`, `script-setup`, `launch-env`, `grant-permissions`, `themes`, `ios-devices`, `android-devices`, `deploy-web`, `preflight-checks`, `day-version`, `day-git` | Passed to dayapp for the demo. The device defaults are one iPhone and one Android phone. |
+| `scripts`, `target-scripts`, `target-setup`, `script-setup`, `launch-env`, `grant-permissions`, `themes`, `ios-devices`, `android-devices`, `deploy-web`, `preflight-checks` | Passed to dayapp for the demo. The device defaults are one iPhone and one Android phone. |
+| `day-git` | The Day repository that a run against `main` uses, such as your fork. |
 | `ios-linux` | Run the demo's iOS jobs [on Linux](#ios-on-linux-experimental). `only` also moves the iOS cross-check there. |
 
 A repository with checks of its own adds jobs beside `ci`. When those jobs must also gate the

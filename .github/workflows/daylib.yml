@@ -53,6 +53,11 @@ on:
         type: string
         required: false
         default: auto
+      day-git:
+        description: Git URL of the day repository a "main" run takes the crates and the CLI from.
+        type: string
+        required: false
+        default: https://github.com/daybrite/day.git
       project-path:
         description: The demo app's directory. A directory without a Day.toml means the library has no demo, and the demo job is skipped.
         type: string
@@ -152,16 +157,6 @@ on:
         type: string
         required: false
         default: ""
-      day-version:
-        description: Which day CLI the demo's jobs install (dayapp.yml `day-version`).
-        type: string
-        required: false
-        default: auto
-      day-git:
-        description: The day repository that CLI is built from (dayapp.yml `day-git`).
-        type: string
-        required: false
-        default: https://github.com/daybrite/day.git
       android-devices:
         description: The demo's Android device profiles (dayapp.yml `android-devices`). One phone by default, where dayapp's own default is a phone and a tablet.
         type: string
@@ -205,6 +200,7 @@ jobs:
         uses: marcprux/actions/.github/actions/day-deps@v1
         with:
           day-deps: ${{ inputs.day-main && 'main' || inputs.day-deps }}
+          day-git: ${{ inputs.day-git }}
       - id: plan
         uses: marcprux/actions/.github/actions/plan-lib@v1
         with:
@@ -231,6 +227,7 @@ jobs:
       - uses: marcprux/actions/.github/actions/day-deps@v1
         with:
           day-deps: ${{ needs.plan.outputs.day-deps }}
+          day-git: ${{ inputs.day-git }}
       - if: matrix.day-target != ''
         uses: marcprux/actions/.github/actions/setup-day-deps@v1
         with:
@@ -286,6 +283,7 @@ jobs:
       - uses: marcprux/actions/.github/actions/day-deps@v1
         with:
           day-deps: ${{ needs.plan.outputs.day-deps }}
+          day-git: ${{ inputs.day-git }}
       # The target's SDK and std (the Android NDK, the OpenHarmony SDK), for crates whose build
       # scripts compile C or reach the platform's headers.
       - uses: marcprux/actions/.github/actions/setup-day-deps@v1
@@ -338,7 +336,6 @@ jobs:
       themes: ${{ inputs.themes }}
       ios-devices: ${{ inputs.ios-devices }}
       ios-linux: ${{ inputs.ios-linux }}
-      day-version: ${{ inputs.day-version }}
       day-git: ${{ inputs.day-git }}
       android-devices: ${{ inputs.android-devices }}
       deploy-web: ${{ inputs.deploy-web }}
